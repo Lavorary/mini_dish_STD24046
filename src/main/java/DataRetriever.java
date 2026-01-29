@@ -284,16 +284,6 @@ public class DataRetriever {
             }
         }
 
-        String upperOrderSql = """
-                INSERT INTO "order" (id, reference, creation_datetime, id_sale, status)
-                VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT (id) DO UPDATE
-                SET reference = EXCLUDED.reference,
-                    creation_datetime = EXCLUDED.creation_datetime
-                    id_sale = EXCLUDED.id_sale,
-                    status = EXCLUDED.status
-                RETURNING id
-                """;
 
         try (Connection connection = new  DBConnection().getConnection()) {
             connection.setAutoCommit(false);
@@ -303,7 +293,7 @@ public class DataRetriever {
 
                 String orderSQL = """
                 INSERT INTO "order"(id, creation_datetime, id_sale, status)
-                VALUES (?, ?)
+                VALUES (?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE
                 SET creation_datetime = EXCLUDED.creation_datetime,
                 id_sale = EXCLUDED.id_sale,
@@ -399,6 +389,58 @@ public class DataRetriever {
         }
     }
 
+    Sale createSaleForm(Order order) {
+        if (order.getPayment_status() != paymentStatusEnum.PAID) {
+            throw new RuntimeException("Cannot create sale from unpaid order. Order must be PAID.");
+        };
+
+        DBConnection dbConnection = new DBConnection();
+        try ( Connection conn = dbConnection.getConnection()) {
+            conn.setAutoCommit(false);
+
+
+            String insertSql = """
+                    insert into sale (id, create_date_time)
+                    values (?, ?)
+                    returning id
+                    """;
+
+            int saleId;
+            try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
+                saleId = getNextSerialValue(conn, "sale", "id");
+                ps.setInt(1, order.getId());
+                ps.setTimestamp(2, Timestamp.from(now()));
+                ps.setString(3, order.getPayment_status().name());
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    saleId = rs.getInt(1);
+                }
+            }
+
+            String updateOrderSQL = "UPDATE \"order\" SET id_sale = ? WHERE id = ?";
+            try (PreparedStatement ps = conn.prepareStatement(updateOrderSQL)) {
+                ps.setInt(1, saleId);
+                ps.setInt(2, order.getId());
+                ps.executeUpdate();
+            }
+
+            conn.commit();
+
+            Sale sale = new  Sale();
+            sale.setId(saleId);
+            sale.setId(saleId);
+            sale.setOrder(order);
+            sale.setDateTime(now());
+            return sale;
+
+
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+
+
+    };
+
 
     private void detachIngredients(Connection conn, List<DishIngredient> dishIngredients) {
         Map<Integer, List<DishIngredient>> dishIngredientsGroupByDishId = dishIngredients.stream()
@@ -472,9 +514,7 @@ public class DataRetriever {
     }
 
 
-    Sale createSaleForm(Order order) {
-        throw new UnsupportedOperationException("Not implemented yet.");
-    }
+
 
     private String getSerialSequenceName(Connection conn, String tableName, String columnName)
             throws SQLException {
