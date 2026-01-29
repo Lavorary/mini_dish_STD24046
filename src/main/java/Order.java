@@ -79,6 +79,8 @@ public class Order {
                 ", reference='" + reference + '\'' +
                 ", creationDatetime=" + creationDatetime +
                 ", dishOrderList=" + dishOrderList +
+                ", sale=" + sale +
+                ", payment_status=" + payment_status +
                 '}';
     }
 

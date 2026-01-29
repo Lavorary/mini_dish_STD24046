@@ -1,5 +1,8 @@
+import javax.xml.crypto.Data;
+
 public class Main {
     public static void main(String[] args) {
+        /*
         DataRetriever dataRetriever = new DataRetriever();
         Dish saladeVerte = dataRetriever.findDishById(1);
         System.out.println(saladeVerte);
@@ -24,7 +27,11 @@ public class Main {
         System.out.println("---------------------------------------------");
         Ingredient laitue = dataRetriever.findIngredientById(1);
         System.out.println(laitue);
+*/
 
+        DataRetriever data = new DataRetriever();
+        Order o = data.findOrderByReference("201");
+        System.out.println(o);
 
 
     }

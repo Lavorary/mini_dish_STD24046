@@ -14,7 +14,7 @@ public class DataRetriever {
             PreparedStatement preparedStatement = connection.prepareStatement("""
                     select id, reference, creation_datetime, id_sale, status
                     from "order" where reference like ?""");
-            preparedStatement.setString(1, reference);
+            preparedStatement.setString(1, reference + "%");
             ResultSet resultSet = preparedStatement.executeQuery();
             if (resultSet.next()) {
                 Order order = new Order();
@@ -22,7 +22,7 @@ public class DataRetriever {
                 order.setId(idOrder);
                 order.setReference(resultSet.getString("reference"));
                 order.setCreationDatetime(resultSet.getTimestamp("creation_datetime").toInstant());
-                order.setPayment_status(paymentStatusEnum.valueOf(resultSet.getString("payment_status")));
+                order.setPayment_status(paymentStatusEnum.valueOf(resultSet.getString("status")));
                 order.setDishOrderList(findDishOrderByIdOrder(idOrder));
                 return order;
             }
