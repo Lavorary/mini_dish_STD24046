@@ -12,7 +12,7 @@ public class DataRetriever {
         DBConnection dbConnection = new DBConnection();
         try (Connection connection = dbConnection.getConnection()) {
             PreparedStatement preparedStatement = connection.prepareStatement("""
-                    select id, reference, creation_datetime 
+                    select id, reference, creation_datetime, id_sale, status
                     from "order" where reference like ?""");
             preparedStatement.setString(1, reference);
             ResultSet resultSet = preparedStatement.executeQuery();
@@ -22,6 +22,7 @@ public class DataRetriever {
                 order.setId(idOrder);
                 order.setReference(resultSet.getString("reference"));
                 order.setCreationDatetime(resultSet.getTimestamp("creation_datetime").toInstant());
+                order.setPayment_status(paymentStatusEnum.valueOf(resultSet.getString("payment_status")));
                 order.setDishOrderList(findDishOrderByIdOrder(idOrder));
                 return order;
             }
@@ -284,11 +285,13 @@ public class DataRetriever {
         }
 
         String upperOrderSql = """
-                INSERT INTO "order" (id, reference, creation_datetime)
-                VALUES (?, ?, ?)
+                INSERT INTO "order" (id, reference, creation_datetime, id_sale, status)
+                VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT (id) DO UPDATE
                 SET reference = EXCLUDED.reference,
                     creation_datetime = EXCLUDED.creation_datetime
+                    id_sale = EXCLUDED.id_sale,
+                    status = EXCLUDED.status
                 RETURNING id
                 """;
 
@@ -299,20 +302,25 @@ public class DataRetriever {
                 int orderId;
 
                 String orderSQL = """
-                INSERT INTO "order"(id, creation_datetime)
+                INSERT INTO "order"(id, creation_datetime, id_sale, status)
                 VALUES (?, ?)
                 ON CONFLICT(id) DO UPDATE
-                SET creation_datetime = EXCLUDED.creation_datetime
+                SET creation_datetime = EXCLUDED.creation_datetime,
+                id_sale = EXCLUDED.id_sale,
+                status = EXCLUDED.status
                 RETURNING id
             """;
 
                 try (PreparedStatement ps = connection.prepareStatement(orderSQL)) {
                     ps.setInt(1, orderToSave.getId());
                     ps.setTimestamp(2, Timestamp.from(orderToSave.getCreationDatetime()));
+                    ps.setInt(3, orderToSave.getSale().getId());
+                    ps.setString(4, orderToSave.getPayment_status().name());
 
                     try (ResultSet rs = ps.executeQuery()) {
                         rs.next();
                         orderId = rs.getInt(1);
+                        orderToSave.setId(orderId);
                     }
                 }
 
@@ -464,6 +472,9 @@ public class DataRetriever {
     }
 
 
+    Sale createSaleForm(Order order) {
+        throw new UnsupportedOperationException("Not implemented yet.");
+    }
 
     private String getSerialSequenceName(Connection conn, String tableName, String columnName)
             throws SQLException {

@@ -12,6 +12,11 @@ public class Order {
     private Double totalAmountWithoutTax;
     private Double TotalAmountWithTax;
 
+    private Sale sale;
+    private paymentStatusEnum payment_status;
+
+
+
     public Order(){
         this.creationDatetime = Instant.now();
     }
@@ -29,6 +34,14 @@ public class Order {
 
     public String getReference() {
         return reference;
+    }
+
+    public Sale getSale() {
+        return sale;
+    }
+
+    public paymentStatusEnum getPayment_status() {
+        return payment_status;
     }
 
     public void setReference(String reference) {
@@ -49,6 +62,14 @@ public class Order {
 
     public void setDishOrderList(List<DishOrder> dishOrderList) {
         this.dishOrderList = dishOrderList;
+    }
+
+    public void setSale(Sale sale) {
+        this.sale = sale;
+    }
+
+    public void setPayment_status(paymentStatusEnum payment_status) {
+        this.payment_status = payment_status;
     }
 
     @Override
