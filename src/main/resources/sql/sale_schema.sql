@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS Sale
     create_date_time timestamp
 );
 
+
 create type payment_status as enum ('UNPAID', 'PAID');
 
 ALTER TABLE "order"
