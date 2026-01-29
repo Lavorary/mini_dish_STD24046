@@ -4,13 +4,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static java.time.Instant.now;
+
 public class DataRetriever {
 
     Order findOrderByReference(String reference) {
         DBConnection dbConnection = new DBConnection();
         try (Connection connection = dbConnection.getConnection()) {
             PreparedStatement preparedStatement = connection.prepareStatement("""
-                    select id, reference, creation_datetime from "order" where reference like ?""");
+                    select id, reference, creation_datetime 
+                    from "order" where reference like ?""");
             preparedStatement.setString(1, reference);
             ResultSet resultSet = preparedStatement.executeQuery();
             if (resultSet.next()) {
@@ -253,6 +256,96 @@ public class DataRetriever {
         }
     }
 
+
+    public Order saveOrder(Order orderToSave) throws SQLException {
+
+        List<DishOrder> dishOrderList = orderToSave.getDishOrderList();
+
+        for (DishOrder dishOrder : dishOrderList) {
+            Dish dish = dishOrder.getDish();
+            List<DishIngredient> dishIngredients = dish.getDishIngredients();
+            for (DishIngredient dishIngredient : dishIngredients) {
+                Ingredient ingredient = dishIngredient.getIngredient();
+                StockValue actualStock = ingredient.getStockValueAt(now());
+
+                if (actualStock == null) {
+                    throw new RuntimeException ("No stock found for ingredient " + dishIngredient.getIngredient().getName());
+                }
+
+                Double unitQuantity = dishIngredients.getFirst().getQuantity();
+                Integer dishQuantity = dishOrder.getQuantity();
+                double requiredQuantity = unitQuantity * dishQuantity;
+                double availableQuantity = actualStock.getQuantity();
+
+                if( availableQuantity < requiredQuantity) {
+                    throw new RuntimeException("Ingredient not sufficient");
+                }
+            }
+        }
+
+        String upperOrderSql = """
+                INSERT INTO "order" (id, reference, creation_datetime)
+                VALUES (?, ?, ?)
+                ON CONFLICT (id) DO UPDATE
+                SET reference = EXCLUDED.reference,
+                    creation_datetime = EXCLUDED.creation_datetime
+                RETURNING id
+                """;
+
+        try (Connection connection = new  DBConnection().getConnection()) {
+            connection.setAutoCommit(false);
+
+            try {
+                int orderId;
+
+                String orderSQL = """
+                INSERT INTO "order"(id, creation_datetime)
+                VALUES (?, ?)
+                ON CONFLICT(id) DO UPDATE
+                SET creation_datetime = EXCLUDED.creation_datetime
+                RETURNING id
+            """;
+
+                try (PreparedStatement ps = connection.prepareStatement(orderSQL)) {
+                    ps.setInt(1, orderToSave.getId());
+                    ps.setTimestamp(2, Timestamp.from(orderToSave.getCreationDatetime()));
+
+                    try (ResultSet rs = ps.executeQuery()) {
+                        rs.next();
+                        orderId = rs.getInt(1);
+                    }
+                }
+
+                String dishOrderSQL = """
+                INSERT INTO dish_order(id_order, id_dish, quantity)
+                VALUES (?, ?, ?);
+            """;
+
+                try (PreparedStatement ps = connection.prepareStatement(dishOrderSQL)) {
+                    for (DishOrder dishOrder : orderToSave.getDishOrderList()) {
+                        ps.setInt(1, orderId);
+                        ps.setInt(2, dishOrder.getDish().getId());
+                        ps.setInt(3, dishOrder.getQuantity());
+                        ps.addBatch();
+                    }
+                    ps.executeBatch();
+                }
+
+                connection.commit();
+                return orderToSave;
+
+            } catch (Exception e) {
+                connection.rollback();
+                throw new RuntimeException("Error while saving order", e);
+            }
+        }
+    }
+
+
+
+
+
+
     public List<Ingredient> createIngredients(List<Ingredient> newIngredients) {
         if (newIngredients == null || newIngredients.isEmpty()) {
             return List.of();
@@ -306,7 +399,7 @@ public class DataRetriever {
             try (PreparedStatement ps = conn.prepareStatement(
                     "DELETE FROM dish_ingredient where id_dish = ?")) {
                 ps.setInt(1, dishId);
-                ps.executeUpdate(); // TODO: must be a grouped by batch
+                ps.executeUpdate();// TODO: must be a grouped by batch
             } catch (SQLException e) {
                 throw new RuntimeException(e);
             }
@@ -320,7 +413,7 @@ public class DataRetriever {
             return;
         }
         String attachSql = """
-                    insert into dish_ingredient (id, id_ingredient, id_dish, required_quantity, unit)
+                    insert into dish_ingredient (id, id_ingredient, id_dish, quantity_required, unit)
                     values (?, ?, ?, ?, ?::unit)
                 """;
 
@@ -344,7 +437,7 @@ public class DataRetriever {
         try {
             PreparedStatement preparedStatement = connection.prepareStatement(
                     """
-                            select ingredient.id, ingredient.name, ingredient.price, ingredient.category, di.required_quantity, di.unit
+                            select ingredient.id, ingredient.name, ingredient.price, ingredient.category, di.quantity_required, di.unit
                             from ingredient join dish_ingredient di on di.id_ingredient = ingredient.id where id_dish = ?;
                             """);
             preparedStatement.setInt(1, idDish);
@@ -358,7 +451,7 @@ public class DataRetriever {
 
                 DishIngredient dishIngredient = new DishIngredient();
                 dishIngredient.setIngredient(ingredient);
-                dishIngredient.setQuantity(resultSet.getObject("required_quantity") == null ? null : resultSet.getDouble("required_quantity"));
+                dishIngredient.setQuantity(resultSet.getObject("quantity_required") == null ? null : resultSet.getDouble("quantity_required"));
                 dishIngredient.setUnit(Unit.valueOf(resultSet.getString("unit")));
 
                 dishIngredients.add(dishIngredient);
@@ -369,6 +462,7 @@ public class DataRetriever {
             throw new RuntimeException(e);
         }
     }
+
 
 
     private String getSerialSequenceName(Connection conn, String tableName, String columnName)

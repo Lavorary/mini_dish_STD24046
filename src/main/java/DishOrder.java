@@ -5,6 +5,7 @@ public class DishOrder {
     private Dish dish;
     private Integer quantity;
 
+
     public Integer getId() {
         return id;
     }

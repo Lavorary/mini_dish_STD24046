@@ -1,4 +1,5 @@
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -7,6 +8,16 @@ public class Order {
     private String reference;
     private Instant creationDatetime;
     private List<DishOrder> dishOrderList;
+
+    private Double totalAmountWithoutTax;
+    private Double TotalAmountWithTax;
+
+    public Order(){
+        this.creationDatetime = Instant.now();
+    }
+
+
+
 
     public Integer getId() {
         return id;
@@ -51,10 +62,32 @@ public class Order {
     }
 
     Double getTotalAmountWithoutVat() {
+/*
+        if (dishOrderList == null) {
+            totalAmountWithoutTax = 0.0;
+            return totalAmountWithoutTax;
+        }
+
+        totalAmountWithoutTax = dishOrderList.stream()
+                .filter(Objects::nonNull)
+                .filter(dishOrder -> dishOrder.getDish() != null && dishOrder.getDish().getPrice() != null)
+                .mapToDouble(dishOrder -> dishOrder.getDish().getPrice() * dishOrder.getQuantity()
+                )
+                .sum();
+
+
+        return totalAmountWithoutTax;*/
         throw new RuntimeException("Not implemented");
     }
 
     Double getTotalAmountWithVat() {
+/*
+        if(totalAmountWithoutTax == null){
+            double totalWihoutVat = getTotalAmountWithoutVat();
+            totalWihoutVat = totalWihoutVat * 0.1;
+        }
+        return totalAmountWithoutTax;
+*/
         throw new RuntimeException("Not implemented");
     }
 
@@ -69,4 +102,6 @@ public class Order {
     public int hashCode() {
         return Objects.hash(id, reference, creationDatetime, dishOrderList);
     }
+
+
 }

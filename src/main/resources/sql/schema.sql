@@ -77,3 +77,17 @@ create table if not exists dish_order
     id_dish  int references dish (id),
     quantity int
 );
+
+--add column total with no tax and column total TTC
+alter table "order"
+    add column if not exists total_hors_taxe numeric(10,2);
+
+alter table "order"
+    add column if not exists total_TTC numeric(10,2);
+
+--creating a sequence for order reference
+CREATE SEQUENCE IF NOT EXISTS order_reference_seq START 1;
+
+--reference function to make "ORDXXXXX" as default
+ALTER TABLE "order"
+ALTER COLUMN reference SET DEFAULT 'ORD' || LPAD(NEXTVAL('order_reference_seq')::TEXT, 5, '0');
